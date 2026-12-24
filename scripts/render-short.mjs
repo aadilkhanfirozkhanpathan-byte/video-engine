@@ -15,9 +15,12 @@ if (!fs.existsSync(resolvedProps)) {
   process.exit(1);
 }
 
+const parsedProps = JSON.parse(fs.readFileSync(resolvedProps, 'utf8'));
+const compositionId = parsedProps.videoFile ? 'CaptionedVideo' : 'ShortVideo';
+
 fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
 
-console.log(`Rendering ShortVideo`);
+console.log(`Rendering ${compositionId}`);
 console.log(`  Props : ${resolvedProps}`);
 console.log(`  Output: ${resolvedOut}`);
 
@@ -27,7 +30,7 @@ const result = spawnSync(
   [
     'render',
     'src/index.ts',
-    'ShortVideo',
+    compositionId,
     resolvedOut,
     `--props=${resolvedProps}`,
     ...extraArgs,

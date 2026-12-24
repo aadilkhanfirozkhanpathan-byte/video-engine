@@ -34,6 +34,22 @@ export type CaptionWord = z.infer<typeof captionWordSchema>;
 export type SceneConfig = z.infer<typeof sceneSchema>;
 export type ShortVideoProps = z.infer<typeof shortVideoSchema>;
 
+export const captionedVideoSchema = z.object({
+  videoFile: z.string(),
+  durationSec: z.number().positive(),
+  accentColor: z.string(),
+  textColor: z.string(),
+  direction: z.enum(['ltr', 'rtl']).optional(),
+  wordsPerPage: z.number().int().min(1).max(10).optional(),
+  bottomOffset: z.number().min(40).max(900).optional(),
+  fontSize: z.number().min(28).max(88).optional(),
+  showProgressBar: z.boolean(),
+  showSafeZone: z.boolean(),
+  captions: z.array(captionWordSchema),
+});
+
+export type CaptionedVideoProps = z.infer<typeof captionedVideoSchema>;
+
 export const SHORT_WIDTH = 1080;
 export const SHORT_HEIGHT = 1920;
 export const SHORT_FPS = 30;

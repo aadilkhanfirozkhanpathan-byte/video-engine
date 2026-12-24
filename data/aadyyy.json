@@ -1,0 +1,36 @@
+{
+  "videoFile": "aadyyy.mp4.mp4",
+  "durationSec": 28.74,
+  "accentColor": "#f5c542",
+  "textColor": "#ffffff",
+  "direction": "ltr",
+  "wordsPerPage": 6,
+  "bottomOffset": 280,
+  "fontSize": 44,
+  "showProgressBar": true,
+  "showSafeZone": false,
+  "captions": [
+    { "text": "Dil", "startMs": 0, "endMs": 750 },
+    { "text": "Fida", "startMs": 750, "endMs": 1850 },
+    { "text": "Hai", "startMs": 1850, "endMs": 2950 },
+    { "text": "Madine", "startMs": 2950, "endMs": 4750 },
+    { "text": "Wale", "startMs": 4750, "endMs": 6600 },
+    { "text": "Par", "startMs": 6600, "endMs": 8150 },
+
+    { "text": "Dil", "startMs": 8800, "endMs": 9600 },
+    { "text": "Munawwar", "startMs": 9600, "endMs": 11600 },
+    { "text": "Mera", "startMs": 11600, "endMs": 13100 },
+    { "text": "Madina", "startMs": 13100, "endMs": 15500 },
+    { "text": "Hai", "startMs": 15500, "endMs": 17000 },
+
+    { "text": "Ja", "startMs": 17700, "endMs": 18700 },
+    { "text": "Madina", "startMs": 18700, "endMs": 20850 },
+    { "text": "Ke", "startMs": 20850, "endMs": 21450 },
+    { "text": "Kya", "startMs": 21450, "endMs": 22450 },
+    { "text": "Madina", "startMs": 22450, "endMs": 24550 },
+    { "text": "Hai", "startMs": 24550, "endMs": 25950 },
+
+    { "text": "Bas", "startMs": 26700, "endMs": 27500 },
+    { "text": "Mera...", "startMs": 27500, "endMs": 28700 }
+  ]
+}

@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       props_file:
-        description: "JSON script file path (e.g. data/sample-short.json)"
+        description: "JSON script file path (e.g. data/aadyyy.json or data/sample-short.json)"
         required: true
-        default: "data/sample-short.json"
+        default: "data/aadyyy.json"
         type: string
       output_name:
         description: "Output MP4 name without extension"
         required: true
-        default: "short"
+        default: "aadyyy-captioned"
         type: string
   push:
     branches:
@@ -37,10 +37,11 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Install FFmpeg
+      - name: Install FFmpeg and Noto fonts
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core
+          fc-cache -f >/dev/null 2>&1 || true
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
@@ -48,7 +49,7 @@ jobs:
       - name: Ensure Remotion headless browser
         run: npx remotion browser ensure
 
-      - name: Determine props file and output name
+      - name: Determine props file, composition, and output name
         id: target
         shell: bash
         env:
@@ -68,6 +69,8 @@ jobs:
             fi
             if [ -n "$CHANGED" ] && [ -f "$CHANGED" ]; then
               PROPS="$CHANGED"
+            elif [ -f "data/aadyyy.json" ]; then
+              PROPS="data/aadyyy.json"
             else
               PROPS="data/sample-short.json"
             fi
@@ -77,18 +80,21 @@ jobs:
             echo "Props file not found: $PROPS" >&2
             exit 1
           fi
+          COMP_ID=$(node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));console.log(p.videoFile?'CaptionedVideo':'ShortVideo');" "$PROPS")
           echo "props_file=$PROPS" >> "$GITHUB_OUTPUT"
           echo "output_name=$OUT_NAME" >> "$GITHUB_OUTPUT"
-          echo "Selected props=$PROPS, output=out/${OUT_NAME}.mp4"
+          echo "comp_id=$COMP_ID" >> "$GITHUB_OUTPUT"
+          echo "Selected comp=$COMP_ID, props=$PROPS, output=out/${OUT_NAME}.mp4"
 
       - name: Type-check
         run: npm run typecheck
 
       - name: Render preview PNG
         env:
+          COMP_ID: ${{ steps.target.outputs.comp_id }}
           PROPS_FILE: ${{ steps.target.outputs.props_file }}
           OUT_NAME: ${{ steps.target.outputs.output_name }}
-        run: npx remotion still src/index.ts ShortVideo "out/${OUT_NAME}-preview.png" --frame=45 --props="$PROPS_FILE"
+        run: npx remotion still src/index.ts "$COMP_ID" "out/${OUT_NAME}-preview.png" --frame=120 --props="$PROPS_FILE"
 
       - name: Render MP4 (1080x1920 30fps)
         env:
@@ -99,6 +105,7 @@ jobs:
       - name: Write job summary
         shell: bash
         env:
+          COMP_ID: ${{ steps.target.outputs.comp_id }}
           PROPS_FILE: ${{ steps.target.outputs.props_file }}
           OUT_NAME: ${{ steps.target.outputs.output_name }}
         run: |
@@ -107,6 +114,7 @@ jobs:
           INFO=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,codec_name,duration -of default=noprint_wrappers=1 "$MP4")
           {
             echo "### Short Video Rendered"
+            echo "- **Composition:** \`$COMP_ID\`"
             echo "- **Script:** \`$PROPS_FILE\`"
             echo "- **Output:** \`$MP4\` ($SIZE)"
             echo '```'
