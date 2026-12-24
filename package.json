@@ -1,0 +1,28 @@
+{
+  "name": "video-engine",
+  "version": "1.0.0",
+  "description": "Remotion-based 9:16 vertical video engine for YouTube Shorts and Instagram Reels",
+  "private": true,
+  "scripts": {
+    "dev": "remotion studio",
+    "studio": "remotion studio",
+    "build": "remotion bundle",
+    "typecheck": "tsc --noEmit",
+    "render": "node scripts/render-short.mjs",
+    "render:sample": "remotion render src/index.ts ShortVideo out/sample-short.mp4",
+    "still": "remotion still src/index.ts ShortVideo out/preview.png --frame=45"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "4.0.551",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "typescript": "^5.7.2"
+  }
+}

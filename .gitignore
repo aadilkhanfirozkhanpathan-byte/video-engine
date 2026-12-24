@@ -1,0 +1,10 @@
+node_modules/
+out/*.mp4
+out/*.webm
+out/*.mov
+out/*.png
+!out/.gitkeep
+.env
+.env.local
+.DS_Store
+dist/

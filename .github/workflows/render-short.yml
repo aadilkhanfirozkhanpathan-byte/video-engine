@@ -1,0 +1,125 @@
+name: Render Short Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      props_file:
+        description: "JSON script file path (e.g. data/sample-short.json)"
+        required: true
+        default: "data/sample-short.json"
+        type: string
+      output_name:
+        description: "Output MP4 name without extension"
+        required: true
+        default: "short"
+        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - "data/*.json"
+      - "public/**"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Ensure Remotion headless browser
+        run: npx remotion browser ensure
+
+      - name: Determine props file and output name
+        id: target
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PROPS: ${{ inputs.props_file }}
+          INPUT_OUT: ${{ inputs.output_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            PROPS="$INPUT_PROPS"
+            OUT_NAME="$INPUT_OUT"
+          else
+            CHANGED=""
+            if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE_SHA" 2>/dev/null; then
+              CHANGED=$(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA" -- 'data/*.json' | head -n 1 || true)
+            fi
+            if [ -n "$CHANGED" ] && [ -f "$CHANGED" ]; then
+              PROPS="$CHANGED"
+            else
+              PROPS="data/sample-short.json"
+            fi
+            OUT_NAME="$(basename "$PROPS" .json)"
+          fi
+          if [ ! -f "$PROPS" ]; then
+            echo "Props file not found: $PROPS" >&2
+            exit 1
+          fi
+          echo "props_file=$PROPS" >> "$GITHUB_OUTPUT"
+          echo "output_name=$OUT_NAME" >> "$GITHUB_OUTPUT"
+          echo "Selected props=$PROPS, output=out/${OUT_NAME}.mp4"
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Render preview PNG
+        env:
+          PROPS_FILE: ${{ steps.target.outputs.props_file }}
+          OUT_NAME: ${{ steps.target.outputs.output_name }}
+        run: npx remotion still src/index.ts ShortVideo "out/${OUT_NAME}-preview.png" --frame=45 --props="$PROPS_FILE"
+
+      - name: Render MP4 (1080x1920 30fps)
+        env:
+          PROPS_FILE: ${{ steps.target.outputs.props_file }}
+          OUT_NAME: ${{ steps.target.outputs.output_name }}
+        run: npm run render -- "$PROPS_FILE" "out/${OUT_NAME}.mp4"
+
+      - name: Write job summary
+        shell: bash
+        env:
+          PROPS_FILE: ${{ steps.target.outputs.props_file }}
+          OUT_NAME: ${{ steps.target.outputs.output_name }}
+        run: |
+          MP4="out/${OUT_NAME}.mp4"
+          SIZE=$(du -h "$MP4" | cut -f1)
+          INFO=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,codec_name,duration -of default=noprint_wrappers=1 "$MP4")
+          {
+            echo "### Short Video Rendered"
+            echo "- **Script:** \`$PROPS_FILE\`"
+            echo "- **Output:** \`$MP4\` ($SIZE)"
+            echo '```'
+            echo "$INFO"
+            echo '```'
+            echo "Download the MP4 from the **Artifacts** section below."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload rendered MP4 & preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: short-${{ steps.target.outputs.output_name }}
+          path: |
+            out/${{ steps.target.outputs.output_name }}.mp4
+            out/${{ steps.target.outputs.output_name }}-preview.png
+          retention-days: 30

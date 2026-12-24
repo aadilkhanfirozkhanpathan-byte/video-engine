@@ -1,0 +1,59 @@
+{
+  "hook": "3 Tips in 10s",
+  "brandHandle": "@yourchannel",
+  "accentColor": "#facc15",
+  "backgroundColor": "#090b10",
+  "textColor": "#ffffff",
+  "showProgressBar": true,
+  "showSafeZone": false,
+  "scenes": [
+    {
+      "id": "hook",
+      "badge": "Hook",
+      "title": "Stop Editing Shorts Manually.",
+      "subtitle": "Turn a simple JSON script into crisp 9:16 Reels automatically.",
+      "durationSec": 3,
+      "accentColor": "#facc15",
+      "backgroundStart": "#090b10",
+      "backgroundEnd": "#1e1b4b"
+    },
+    {
+      "id": "step-1",
+      "badge": "Fast Pipeline",
+      "title": "React + Remotion Power",
+      "subtitle": "Smooth spring animations, brand colors, and safe zones built in.",
+      "durationSec": 3.5,
+      "accentColor": "#38bdf8",
+      "backgroundStart": "#090b10",
+      "backgroundEnd": "#0f2942"
+    },
+    {
+      "id": "cta",
+      "badge": "Ready to Render",
+      "title": "Ship Daily Shorts Faster",
+      "subtitle": "Edit JSON, drop audio in public/, and render 1080×1920 MP4.",
+      "durationSec": 3.5,
+      "accentColor": "#34d399",
+      "backgroundStart": "#090b10",
+      "backgroundEnd": "#0b2d26"
+    }
+  ],
+  "captions": [
+    { "text": "STOP", "startMs": 100, "endMs": 450 },
+    { "text": "EDITING", "startMs": 450, "endMs": 900 },
+    { "text": "SHORTS", "startMs": 900, "endMs": 1350 },
+    { "text": "MANUALLY", "startMs": 1350, "endMs": 2100 },
+    { "text": "TURN", "startMs": 2200, "endMs": 2550 },
+    { "text": "JSON", "startMs": 2550, "endMs": 3000 },
+    { "text": "INTO", "startMs": 3000, "endMs": 3350 },
+    { "text": "REELS", "startMs": 3350, "endMs": 3900 },
+    { "text": "REACT", "startMs": 4000, "endMs": 4450 },
+    { "text": "PLUS", "startMs": 4450, "endMs": 4800 },
+    { "text": "REMOTION", "startMs": 4800, "endMs": 5400 },
+    { "text": "ENGINE", "startMs": 5400, "endMs": 6200 },
+    { "text": "RENDER", "startMs": 6500, "endMs": 6950 },
+    { "text": "1080P", "startMs": 6950, "endMs": 7500 },
+    { "text": "MP4", "startMs": 7500, "endMs": 8000 },
+    { "text": "AUTOMATICALLY", "startMs": 8000, "endMs": 9500 }
+  ]
+}
