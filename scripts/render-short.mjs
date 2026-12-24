@@ -16,7 +16,10 @@ if (!fs.existsSync(resolvedProps)) {
 }
 
 const parsedProps = JSON.parse(fs.readFileSync(resolvedProps, 'utf8'));
-const compositionId = parsedProps.videoFile ? 'CaptionedVideo' : 'ShortVideo';
+const compositionId =
+  parsedProps.videoFile || parsedProps.driveUrl || parsedProps.driveFileId
+    ? 'CaptionedVideo'
+    : 'ShortVideo';
 
 fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
 

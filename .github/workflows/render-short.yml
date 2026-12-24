@@ -23,7 +23,7 @@ on:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -80,11 +80,25 @@ jobs:
             echo "Props file not found: $PROPS" >&2
             exit 1
           fi
-          COMP_ID=$(node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));console.log(p.videoFile?'CaptionedVideo':'ShortVideo');" "$PROPS")
+          COMP_ID=$(node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));console.log((p.videoFile||p.driveUrl||p.driveFileId)?'CaptionedVideo':'ShortVideo');" "$PROPS")
+          DRIVE_SRC=$(node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));console.log(p.driveUrl||p.driveFileId||'');" "$PROPS")
           echo "props_file=$PROPS" >> "$GITHUB_OUTPUT"
           echo "output_name=$OUT_NAME" >> "$GITHUB_OUTPUT"
           echo "comp_id=$COMP_ID" >> "$GITHUB_OUTPUT"
+          echo "drive_src=$DRIVE_SRC" >> "$GITHUB_OUTPUT"
           echo "Selected comp=$COMP_ID, props=$PROPS, output=out/${OUT_NAME}.mp4"
+
+      - name: Fetch video from Google Drive if referenced in props JSON
+        if: ${{ steps.target.outputs.drive_src != '' }}
+        env:
+          DRIVE_SRC: ${{ steps.target.outputs.drive_src }}
+          PROPS_FILE: ${{ steps.target.outputs.props_file }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+        shell: bash
+        run: |
+          pip install -q gdown google-api-python-client google-auth
+          python3 scripts/drive-download.py "$DRIVE_SRC" "public/_drive_short.mp4"
+          node -e "const fs=require('fs');const f=process.env.PROPS_FILE;const p=JSON.parse(fs.readFileSync(f,'utf8'));p.videoFile='_drive_short.mp4';fs.writeFileSync(f,JSON.stringify(p,null,2));"
 
       - name: Type-check
         run: npm run typecheck

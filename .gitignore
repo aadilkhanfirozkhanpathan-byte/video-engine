@@ -8,3 +8,7 @@ out/*.png
 .env.local
 .DS_Store
 dist/
+public/_drive_*
+tmp/
+__pycache__/
+*.pyc

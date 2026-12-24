@@ -36,6 +36,8 @@ export type ShortVideoProps = z.infer<typeof shortVideoSchema>;
 
 export const captionedVideoSchema = z.object({
   videoFile: z.string(),
+  driveUrl: z.string().optional(),
+  driveFileId: z.string().optional(),
   durationSec: z.number().positive(),
   accentColor: z.string(),
   textColor: z.string(),

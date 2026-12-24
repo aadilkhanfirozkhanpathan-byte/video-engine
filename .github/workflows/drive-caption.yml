@@ -1,0 +1,323 @@
+name: Caption Google Drive Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      drive_url:
+        description: "Google Drive video link ya File ID (badi MB / GB video supported)"
+        required: true
+        type: string
+      output_name:
+        description: "Output MP4 ka naam (bina .mp4 ke)"
+        required: true
+        default: "captioned-video"
+        type: string
+      captions_source:
+        description: "Captions kahan se aayenge?"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - srt_drive_url
+          - props_file
+      captions_drive_url:
+        description: "Optional: Google Drive .srt / .json captions link (agar captions_source=srt_drive_url)"
+        required: false
+        default: ""
+        type: string
+      props_file:
+        description: "Optional: Repo ki JSON file (agar captions_source=props_file, e.g. data/aadyyy.json)"
+        required: false
+        default: "data/aadyyy.json"
+        type: string
+      language:
+        description: "Auto-caption language (Whisper AI)"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - hi
+          - ur
+          - en
+          - ar
+      whisper_model:
+        description: "Whisper AI model (small = best Hindi/Urdu/English accuracy)"
+        required: true
+        default: "small"
+        type: choice
+        options:
+          - small
+          - base
+          - medium
+          - tiny
+      engine:
+        description: "Render engine (auto = badi video ke liye FFmpeg, chhoti Shorts ke liye Remotion)"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - ffmpeg
+          - remotion
+      fit_mode:
+        description: "Video aspect ratio mode"
+        required: true
+        default: "cover"
+        type: choice
+        options:
+          - cover
+          - pad
+          - keep
+      accent_color:
+        description: "Active word highlight color (hex)"
+        required: false
+        default: "#f5c542"
+        type: string
+      words_per_page:
+        description: "Ek baar mein kitne words dikhein (2-8)"
+        required: false
+        default: "5"
+        type: string
+      upload_to_drive:
+        description: "Output MP4 ko wapas Google Drive mein auto-upload karein? (Secrets set hone par)"
+        required: false
+        default: true
+        type: boolean
+      drive_output_folder_id:
+        description: "Optional: Target Google Drive Folder ID/link (secret override)"
+        required: false
+        default: ""
+        type: string
+      free_disk_space:
+        description: "Extra disk space free karein (500MB+ / 1GB+ video ke liye ON rakhein)"
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  caption-drive-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Free runner disk space for large videos
+        if: ${{ inputs.free_disk_space }}
+        shell: bash
+        run: |
+          echo "Disk space before cleanup:"
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          sudo apt-get clean || true
+          echo "Disk space after cleanup:"
+          df -h /
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: scripts/requirements-drive.txt
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install FFmpeg, Noto fonts, and optional rclone
+        env:
+          HAS_RCLONE: ${{ secrets.RCLONE_CONFIG_GDRIVE_BASE64 != '' }}
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core fontconfig
+          if [ "$HAS_RCLONE" = "true" ]; then
+            sudo apt-get install -y -qq rclone
+          fi
+          fc-cache -f >/dev/null 2>&1 || true
+
+      - name: Install Python Drive + Whisper dependencies
+        run: |
+          python3 -m pip install --upgrade pip -q
+          pip install -q -r scripts/requirements-drive.txt
+
+      - name: Download large video from Google Drive
+        env:
+          DRIVE_URL: ${{ inputs.drive_url }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+        shell: bash
+        run: |
+          mkdir -p tmp public out
+          python3 scripts/drive-download.py "$DRIVE_URL" "tmp/input_video.mp4" --meta-json "tmp/drive_meta.json"
+          echo "Downloaded size:"
+          ls -lh tmp/input_video.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height -of default=noprint_wrappers=1 tmp/input_video.mp4 || true
+
+      - name: Prepare captions (Whisper AI / Drive SRT / Repo JSON)
+        env:
+          CAPTIONS_SOURCE: ${{ inputs.captions_source }}
+          CAPTIONS_DRIVE_URL: ${{ inputs.captions_drive_url }}
+          PROPS_FILE: ${{ inputs.props_file }}
+          LANGUAGE: ${{ inputs.language }}
+          WHISPER_MODEL: ${{ inputs.whisper_model }}
+          ACCENT_COLOR: ${{ inputs.accent_color }}
+          WORDS_PER_PAGE: ${{ inputs.words_per_page }}
+          OUTPUT_NAME: ${{ inputs.output_name }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+        shell: bash
+        run: |
+          SAFE_NAME=$(echo "$OUTPUT_NAME" | tr -cd 'a-zA-Z0-9._-')
+          if [ -z "$SAFE_NAME" ]; then
+            SAFE_NAME="captioned-video"
+          fi
+          echo "safe_name=$SAFE_NAME" >> "$GITHUB_ENV"
+
+          OUT_JSON="out/${SAFE_NAME}.json"
+          OUT_SRT="out/${SAFE_NAME}.srt"
+
+          EXTRA_ARGS=()
+          if [ "$CAPTIONS_SOURCE" = "srt_drive_url" ]; then
+            if [ -z "$CAPTIONS_DRIVE_URL" ]; then
+              echo "ERROR: captions_drive_url is required when captions_source=srt_drive_url" >&2
+              exit 1
+            fi
+            python3 scripts/drive-download.py "$CAPTIONS_DRIVE_URL" "tmp/input_captions.raw" --expect-text
+            FIRST_CHAR=$(python3 -c "from pathlib import Path; s=Path('tmp/input_captions.raw').read_text(encoding='utf-8-sig').lstrip(); print(s[0] if s else '')")
+            if [ "$FIRST_CHAR" = "{" ]; then
+              mv tmp/input_captions.raw tmp/input_captions.json
+              EXTRA_ARGS=(--from-json "tmp/input_captions.json")
+            else
+              mv tmp/input_captions.raw tmp/input_captions.srt
+              EXTRA_ARGS=(--from-srt "tmp/input_captions.srt")
+            fi
+          elif [ "$CAPTIONS_SOURCE" = "props_file" ]; then
+            if [ ! -f "$PROPS_FILE" ]; then
+              echo "ERROR: props_file not found: $PROPS_FILE" >&2
+              exit 1
+            fi
+            EXTRA_ARGS=(--from-json "$PROPS_FILE")
+          else
+            EXTRA_ARGS=(--model "$WHISPER_MODEL" --language "$LANGUAGE")
+          fi
+
+          python3 scripts/auto-caption.py \
+            --video "tmp/input_video.mp4" \
+            --public-video-name "_drive_remotion.mp4" \
+            --output-json "$OUT_JSON" \
+            --output-srt "$OUT_SRT" \
+            --accent-color "$ACCENT_COLOR" \
+            --words-per-page "$WORDS_PER_PAGE" \
+            "${EXTRA_ARGS[@]}"
+
+      - name: Choose render engine & install Remotion only when needed
+        id: engine
+        env:
+          REQUESTED_ENGINE: ${{ inputs.engine }}
+        shell: bash
+        run: |
+          CHOSEN=$(python3 - "$REQUESTED_ENGINE" <<'PY'
+          import json, subprocess, sys
+          requested = sys.argv[1]
+          if requested != "auto":
+              print(requested)
+              raise SystemExit(0)
+          out = subprocess.check_output([
+              "ffprobe", "-v", "error",
+              "-show_entries", "format=duration,size",
+              "-of", "json", "tmp/input_video.mp4"
+          ], text=True)
+          fmt = json.loads(out).get("format", {})
+          dur = float(fmt.get("duration") or 0)
+          size_mb = float(fmt.get("size") or 0) / (1024 * 1024)
+          print("remotion" if (dur <= 90 and size_mb <= 150) else "ffmpeg")
+          PY
+          )
+          echo "chosen=$CHOSEN" >> "$GITHUB_OUTPUT"
+          echo "Selected render engine: $CHOSEN"
+
+          if [ "$CHOSEN" = "remotion" ]; then
+            npm ci --no-audit --no-fund
+            npx remotion browser ensure
+          fi
+
+      - name: Render captioned MP4
+        env:
+          CHOSEN_ENGINE: ${{ steps.engine.outputs.chosen }}
+          FIT_MODE: ${{ inputs.fit_mode }}
+          SAFE_NAME: ${{ env.safe_name }}
+        shell: bash
+        run: |
+          python3 scripts/render-large-video.py \
+            --video "tmp/input_video.mp4" \
+            --props "out/${SAFE_NAME}.json" \
+            --output "out/${SAFE_NAME}.mp4" \
+            --preview "out/${SAFE_NAME}-preview.png" \
+            --engine "$CHOSEN_ENGINE" \
+            --fit-mode "$FIT_MODE" \
+            --crf 22 \
+            --preset veryfast \
+            --result-json "tmp/render_result.json"
+
+      - name: Upload captioned MP4 to Google Drive (optional)
+        if: ${{ inputs.upload_to_drive }}
+        env:
+          SAFE_NAME: ${{ env.safe_name }}
+          DRIVE_FOLDER_INPUT: ${{ inputs.drive_output_folder_id }}
+          GDRIVE_OUTPUT_FOLDER_ID: ${{ secrets.GDRIVE_OUTPUT_FOLDER_ID }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          RCLONE_CONFIG_GDRIVE_BASE64: ${{ secrets.RCLONE_CONFIG_GDRIVE_BASE64 }}
+        shell: bash
+        run: |
+          FOLDER="${DRIVE_FOLDER_INPUT:-$GDRIVE_OUTPUT_FOLDER_ID}"
+          python3 scripts/drive-upload.py \
+            "out/${SAFE_NAME}.mp4" \
+            "out/${SAFE_NAME}.srt" \
+            --folder-id "$FOLDER" \
+            --result-json "tmp/upload_result.json" || true
+
+      - name: Write job summary
+        env:
+          SAFE_NAME: ${{ env.safe_name }}
+        shell: bash
+        run: |
+          python3 - "$SAFE_NAME" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          from pathlib import Path
+
+          name = sys.argv[1]
+          print(f"### Google Drive Video Captioned: `{name}.mp4`")
+          res_path = Path("tmp/render_result.json")
+          if res_path.exists():
+              r = json.loads(res_path.read_text(encoding="utf-8"))
+              print(f"- **Engine:** `{r.get('engine')}` (fit: `{r.get('fit_mode')}`)")
+              print(f"- **Input:** `{r.get('input_resolution')}` — **{r.get('input_size_human')}**")
+              print(f"- **Output:** `{r.get('output_resolution')}` ({r.get('codec')}) — **{r.get('output_size_human')}**")
+              print(f"- **Duration:** `{r.get('duration_sec')}s`")
+
+          up_path = Path("tmp/upload_result.json")
+          if up_path.exists():
+              uploads = json.loads(up_path.read_text(encoding="utf-8"))
+              if uploads:
+                  print("\n#### Google Drive Links")
+                  for u in uploads:
+                      link = u.get("web_view_link") or "(uploaded)"
+                      print(f"- **{u.get('name')}**: {link}")
+          else:
+              print("\n> *Google Drive auto-upload ke liye `RCLONE_CONFIG_GDRIVE_BASE64` ya `GDRIVE_SERVICE_ACCOUNT_JSON` + `GDRIVE_OUTPUT_FOLDER_ID` secrets set karein. Tab tak neeche **Artifacts** se MP4 + SRT download karein.*")
+          PY
+
+      - name: Upload captioned MP4, SRT, JSON & preview as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: drive-${{ env.safe_name }}
+          path: |
+            out/${{ env.safe_name }}.mp4
+            out/${{ env.safe_name }}.srt
+            out/${{ env.safe_name }}.json
+            out/${{ env.safe_name }}-preview.png
+          retention-days: 30
