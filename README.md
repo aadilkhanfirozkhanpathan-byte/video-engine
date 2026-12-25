@@ -30,7 +30,7 @@ Is repo mein **GitHub Actions auto-render workflow** (`.github/workflows/render-
 - `.github/workflows/render-short.yml` — Cloud auto-render workflow for phone/web usage.
 - `public/` — Place audio files (`.mp3`/`.wav`), images, or clips here and reference them by filename.
 - `out/` — Rendered MP4 and preview PNG outputs.
-- `.agents/mcp_config.json` — Preconfigured Jitter remote MCP server (`https://mcp.jitter.video`).
+- `.agents/mcp_config.json` — Preconfigured **Jitter** (`https://mcp.jitter.video`) and **Envato** (`https://app.envato.com/api/public/v1/mcp`) remote MCP servers.
 
 ## Jitter MCP + Exports Workflow
 
@@ -67,6 +67,35 @@ Jitter se export kiye hue assets (`.mp4`, `.webm`, `.mov`, `.png`, `.jpg`, `.web
     "durationSec": 1.2,
     "transparent": true,
     "fit": "cover"
+  }
+]
+```
+
+## Mixkit Audio / SFX + Envato MCP
+
+- **Envato MCP:** `.agents/mcp_config.json` mein `envato` (`https://app.envato.com/api/public/v1/mcp`) added hai (Mixkit ki parent company; Mixkit ka khud ka official API/MCP nahi hai). Guest mode mein stock search/preview free milta hai; downloads/AI tools ke liye Envato account sign-in lagta hai.
+- **Mixkit Free Assets (`public/mixkit/`):** [mixkit.co](https://mixkit.co/) se **Free License** wale videos, background music (`.mp3`), ya SFX (`.mp3`/`.wav`) download karke `public/mixkit/` mein rakhein.
+  - Background music (`ShortVideo` aur `CaptionedVideo` dono mein): top-level `"audioTracks"` array (with `volume`, `loop`, `fadeInSec`, `fadeOutSec`, `trimBeforeSec`, `startSec`, `durationSec`).
+  - Scene transition SFX (`ShortVideo`): kisi bhi scene ke andar `"sfx"` array:
+
+```json
+"audioTracks": [
+  {
+    "file": "mixkit/bg-music.mp3",
+    "volume": 0.18,
+    "loop": true,
+    "fadeInSec": 0.6,
+    "fadeOutSec": 1.0
+  }
+],
+"scenes": [
+  {
+    "id": "hook",
+    "title": "Example",
+    "durationSec": 3,
+    "sfx": [
+      { "file": "mixkit/whoosh.wav", "startSec": 0, "volume": 0.65 }
+    ]
   }
 ]
 ```

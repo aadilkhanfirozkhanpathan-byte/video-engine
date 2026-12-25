@@ -30,6 +30,20 @@ export const jitterAssetSchema = z.object({
 
 export type JitterAsset = z.infer<typeof jitterAssetSchema>;
 
+export const audioTrackSchema = z.object({
+  file: z.string().min(1),
+  startSec: z.number().min(0).optional(),
+  durationSec: z.number().positive().optional(),
+  trimBeforeSec: z.number().min(0).optional(),
+  volume: z.number().min(0).max(2).optional(),
+  playbackRate: z.number().positive().optional(),
+  loop: z.boolean().optional(),
+  fadeInSec: z.number().min(0).optional(),
+  fadeOutSec: z.number().min(0).optional(),
+});
+
+export type AudioTrack = z.infer<typeof audioTrackSchema>;
+
 export const sceneSchema = z.object({
   id: z.string(),
   badge: z.string().optional(),
@@ -40,6 +54,7 @@ export const sceneSchema = z.object({
   backgroundStart: z.string().optional(),
   backgroundEnd: z.string().optional(),
   media: jitterAssetSchema.optional(),
+  sfx: z.array(audioTrackSchema).optional(),
 });
 
 export const shortVideoSchema = z.object({
@@ -49,6 +64,7 @@ export const shortVideoSchema = z.object({
   backgroundColor: z.string(),
   textColor: z.string(),
   audioFile: z.string().optional(),
+  audioTracks: z.array(audioTrackSchema).optional(),
   showProgressBar: z.boolean(),
   showSafeZone: z.boolean(),
   scenes: z.array(sceneSchema).min(1),
@@ -92,6 +108,7 @@ export const captionedVideoSchema = z.object({
   template: z.string().optional(),
   transition: transitionSchema.optional(),
   style: captionStyleSchema.optional(),
+  audioTracks: z.array(audioTrackSchema).optional(),
   overlays: z.array(jitterAssetSchema).optional(),
   captions: z.array(captionWordSchema),
 });

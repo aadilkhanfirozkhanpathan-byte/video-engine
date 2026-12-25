@@ -10,6 +10,7 @@ import {
 } from 'remotion';
 import { TemplateCaptions } from '../captions/TemplateCaptions';
 import { isTemplateId } from '../captions/templates';
+import { AudioTrackLayer } from '../components/AudioTrackLayer';
 import { JitterAssetLayer } from '../components/JitterAssetLayer';
 import { ProgressBar } from '../components/ProgressBar';
 import { SafeZoneOverlay } from '../components/SafeZoneOverlay';
@@ -36,6 +37,7 @@ export const CaptionedVideo: React.FC<CaptionedVideoProps> = ({
   template,
   transition,
   style,
+  audioTracks,
   overlays,
   captions,
 }) => {
@@ -213,6 +215,10 @@ export const CaptionedVideo: React.FC<CaptionedVideoProps> = ({
           asset={overlay}
           defaultPlacement="foreground"
         />
+      ))}
+
+      {audioTracks?.map((track, idx) => (
+        <AudioTrackLayer key={`track-${track.file}-${idx}`} track={track} />
       ))}
 
       {showProgressBar ? <ProgressBar color={accentColor} /> : null}

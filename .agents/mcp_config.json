@@ -2,6 +2,9 @@
   "mcpServers": {
     "jitter": {
       "serverUrl": "https://mcp.jitter.video"
+    },
+    "envato": {
+      "serverUrl": "https://app.envato.com/api/public/v1/mcp"
     }
   }
 }

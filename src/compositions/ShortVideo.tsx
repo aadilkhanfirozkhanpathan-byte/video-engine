@@ -1,6 +1,7 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Sequence, staticFile, useVideoConfig } from 'remotion';
 import { AnimatedCaptions } from '../components/AnimatedCaptions';
+import { AudioTrackLayer } from '../components/AudioTrackLayer';
 import { HookBanner } from '../components/HookBanner';
 import { JitterAssetLayer } from '../components/JitterAssetLayer';
 import { ProgressBar } from '../components/ProgressBar';
@@ -15,6 +16,7 @@ export const ShortVideo: React.FC<ShortVideoProps> = ({
   backgroundColor,
   textColor,
   audioFile,
+  audioTracks,
   showProgressBar,
   showSafeZone,
   scenes,
@@ -47,6 +49,9 @@ export const ShortVideo: React.FC<ShortVideoProps> = ({
               sceneIndex={index}
               totalScenes={scenes.length}
             />
+            {scene.sfx?.map((track, sfxIdx) => (
+              <AudioTrackLayer key={`${scene.id}-sfx-${track.file}-${sfxIdx}`} track={track} />
+            ))}
           </Sequence>
         );
       })}
@@ -79,6 +84,9 @@ export const ShortVideo: React.FC<ShortVideoProps> = ({
       {showSafeZone ? <SafeZoneOverlay /> : null}
 
       {audioFile ? <Audio src={staticFile(audioFile)} /> : null}
+      {audioTracks?.map((track, idx) => (
+        <AudioTrackLayer key={`track-${track.file}-${idx}`} track={track} />
+      ))}
     </AbsoluteFill>
   );
 };
