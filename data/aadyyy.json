@@ -9,6 +9,7 @@
   "fontSize": 44,
   "showProgressBar": true,
   "showSafeZone": false,
+  "template": "kalakar",
   "captions": [
     { "text": "Dil", "startMs": 0, "endMs": 750 },
     { "text": "Fida", "startMs": 750, "endMs": 1850 },

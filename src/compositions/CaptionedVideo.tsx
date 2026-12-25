@@ -8,6 +8,8 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { TemplateCaptions } from '../captions/TemplateCaptions';
+import { isTemplateId } from '../captions/templates';
 import { ProgressBar } from '../components/ProgressBar';
 import { SafeZoneOverlay } from '../components/SafeZoneOverlay';
 import type { CaptionWord, CaptionedVideoProps } from '../types';
@@ -30,6 +32,9 @@ export const CaptionedVideo: React.FC<CaptionedVideoProps> = ({
   fontSize = 54,
   showProgressBar,
   showSafeZone,
+  template,
+  transition,
+  style,
   captions,
 }) => {
   const frame = useCurrentFrame();
@@ -92,6 +97,8 @@ export const CaptionedVideo: React.FC<CaptionedVideoProps> = ({
   const translateY = interpolate(pop, [0, 1], [18, 0]);
   const scale = interpolate(pop, [0, 1], [0.95, 1]);
 
+  const useStudioTemplate = isTemplateId(template);
+
   return (
     <AbsoluteFill style={{ backgroundColor: '#000000' }}>
       <OffthreadVideo
@@ -117,7 +124,16 @@ export const CaptionedVideo: React.FC<CaptionedVideoProps> = ({
         }}
       />
 
-      {activePage ? (
+      {useStudioTemplate ? (
+        <TemplateCaptions
+          captions={captions}
+          template={template}
+          transition={transition}
+          style={style}
+          bottomOffset={bottomOffset}
+          autoRtl={autoRtl}
+        />
+      ) : activePage ? (
         <div
           style={{
             position: 'absolute',
