@@ -100,6 +100,24 @@ Jitter se export kiye hue assets (`.mp4`, `.webm`, `.mov`, `.png`, `.jpg`, `.web
 ]
 ```
 
+## Kalakar.io Captions Workflow (`.srt` / `.vtt` → JSON)
+
+- Kalakar (`kalakar.io`) ka official public API/MCP nahi hai, par **Kalakar-style templates** (`kalakar`, `kalakarglow`, `kalakarshadow`) is repo mein already built-in hain.
+- [app.kalakar.io](https://app.kalakar.io/) se Hindi/Hinglish/Urdu captions generate karke **`.srt` ya `.vtt`** export karein, aur **`scripts/import-srt.mjs`** se word-timed `captions` JSON bana lein:
+
+```bash
+# Naya CaptionedVideo JSON banayein
+npm run import:srt -- path/to/kalakar.srt data/my-reel.json --video=kalakar/reel.mp4 --template=kalakar
+
+# Existing JSON ke sirf captions update karein (template/overlays/audioTracks preserved rahenge)
+npm run import:srt -- path/to/kalakar.vtt data/aadyyy.json --template=kalakarglow
+
+# Direct stdout preview
+npm run import:srt -- path/to/kalakar.srt --stdout
+```
+
+> **Tip:** VTT inline word timestamps (`<00:00:01.200>`) automatically preserve hote hain; normal SRT/VTT cues length-weighted word timing mein convert hote hain. Burned-in MP4 ya transparent WebM alpha caption exports ko `public/kalakar/` mein upload karke `"videoFile"` ya `"overlays"` mein use kar sakte hain.
+
 ## Local / Desktop Commands
 
 ```bash

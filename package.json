@@ -9,6 +9,7 @@
     "build": "remotion bundle",
     "typecheck": "tsc --noEmit",
     "render": "node scripts/render-short.mjs",
+    "import:srt": "node scripts/import-srt.mjs",
     "render:sample": "remotion render src/index.ts ShortVideo out/sample-short.mp4",
     "still": "remotion still src/index.ts ShortVideo out/preview.png --frame=45"
   },
