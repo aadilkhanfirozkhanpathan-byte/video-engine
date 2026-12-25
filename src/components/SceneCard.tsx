@@ -1,6 +1,7 @@
 import React from 'react';
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { SceneConfig } from '../types';
+import { JitterAssetLayer } from './JitterAssetLayer';
 
 interface SceneCardProps {
   scene: SceneConfig;
@@ -25,6 +26,7 @@ export const SceneCard: React.FC<SceneCardProps> = ({
   const accent = scene.accentColor ?? defaultAccent;
   const bgStart = scene.backgroundStart ?? defaultBg;
   const bgEnd = scene.backgroundEnd ?? '#10182b';
+  const hasBgMedia = scene.media !== undefined && scene.media.placement !== 'foreground';
 
   const enter = spring({
     frame,
@@ -75,6 +77,21 @@ export const SceneCard: React.FC<SceneCardProps> = ({
         padding: '280px 84px 660px 84px',
       }}
     >
+      {hasBgMedia && scene.media ? (
+        <>
+          <JitterAssetLayer asset={scene.media} defaultPlacement="background" zIndex={1} />
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'rgba(6, 9, 16, 0.42)',
+              zIndex: 2,
+              pointerEvents: 'none',
+            }}
+          />
+        </>
+      ) : null}
+
       {/* Ambient animated glow orbs */}
       <div
         style={{
@@ -85,9 +102,10 @@ export const SceneCard: React.FC<SceneCardProps> = ({
           height: 640,
           borderRadius: '50%',
           background: accent,
-          opacity: 0.2,
+          opacity: hasBgMedia ? 0.1 : 0.2,
           filter: 'blur(120px)',
           transform: `scale(${orbScale})`,
+          zIndex: 3,
         }}
       />
       <div
@@ -99,22 +117,30 @@ export const SceneCard: React.FC<SceneCardProps> = ({
           height: 560,
           borderRadius: '50%',
           background: '#38bdf8',
-          opacity: 0.14,
+          opacity: hasBgMedia ? 0.07 : 0.14,
           filter: 'blur(130px)',
+          zIndex: 3,
         }}
       />
 
       {/* Subtle grid texture */}
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          backgroundImage:
-            'linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)',
-          backgroundSize: '84px 84px',
-          opacity: 0.8,
-        }}
-      />
+      {!hasBgMedia ? (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)',
+            backgroundSize: '84px 84px',
+            opacity: 0.8,
+            zIndex: 3,
+          }}
+        />
+      ) : null}
+
+      {scene.media?.placement === 'foreground' ? (
+        <JitterAssetLayer asset={scene.media} defaultPlacement="foreground" zIndex={20} />
+      ) : null}
 
       <div style={{ position: 'relative', zIndex: 10 }}>
         {/* Scene counter + badge */}

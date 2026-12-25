@@ -10,6 +10,7 @@ import {
 } from 'remotion';
 import { TemplateCaptions } from '../captions/TemplateCaptions';
 import { isTemplateId } from '../captions/templates';
+import { JitterAssetLayer } from '../components/JitterAssetLayer';
 import { ProgressBar } from '../components/ProgressBar';
 import { SafeZoneOverlay } from '../components/SafeZoneOverlay';
 import type { CaptionWord, CaptionedVideoProps } from '../types';
@@ -35,6 +36,7 @@ export const CaptionedVideo: React.FC<CaptionedVideoProps> = ({
   template,
   transition,
   style,
+  overlays,
   captions,
 }) => {
   const frame = useCurrentFrame();
@@ -204,6 +206,14 @@ export const CaptionedVideo: React.FC<CaptionedVideoProps> = ({
           </div>
         </div>
       ) : null}
+
+      {overlays?.map((overlay, idx) => (
+        <JitterAssetLayer
+          key={`${overlay.file}-${idx}`}
+          asset={overlay}
+          defaultPlacement="foreground"
+        />
+      ))}
 
       {showProgressBar ? <ProgressBar color={accentColor} /> : null}
       {showSafeZone ? <SafeZoneOverlay /> : null}

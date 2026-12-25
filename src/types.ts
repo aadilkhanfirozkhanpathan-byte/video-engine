@@ -6,6 +6,30 @@ export const captionWordSchema = z.object({
   endMs: z.number().min(0),
 });
 
+export const jitterAssetSchema = z.object({
+  file: z.string().min(1),
+  type: z.enum(['video', 'image', 'lottie']).optional(),
+  fit: z.enum(['cover', 'contain']).optional(),
+  placement: z.enum(['background', 'foreground']).optional(),
+  opacity: z.number().min(0).max(1).optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  scale: z.number().positive().optional(),
+  width: z.number().positive().optional(),
+  height: z.number().positive().optional(),
+  startSec: z.number().min(0).optional(),
+  durationSec: z.number().positive().optional(),
+  playbackRate: z.number().positive().optional(),
+  loop: z.boolean().optional(),
+  muted: z.boolean().optional(),
+  transparent: z.boolean().optional(),
+  blendMode: z
+    .enum(['normal', 'screen', 'lighten', 'multiply', 'overlay', 'plus-lighter'])
+    .optional(),
+});
+
+export type JitterAsset = z.infer<typeof jitterAssetSchema>;
+
 export const sceneSchema = z.object({
   id: z.string(),
   badge: z.string().optional(),
@@ -15,6 +39,7 @@ export const sceneSchema = z.object({
   accentColor: z.string().optional(),
   backgroundStart: z.string().optional(),
   backgroundEnd: z.string().optional(),
+  media: jitterAssetSchema.optional(),
 });
 
 export const shortVideoSchema = z.object({
@@ -27,6 +52,7 @@ export const shortVideoSchema = z.object({
   showProgressBar: z.boolean(),
   showSafeZone: z.boolean(),
   scenes: z.array(sceneSchema).min(1),
+  overlays: z.array(jitterAssetSchema).optional(),
   captions: z.array(captionWordSchema),
 });
 
@@ -66,6 +92,7 @@ export const captionedVideoSchema = z.object({
   template: z.string().optional(),
   transition: transitionSchema.optional(),
   style: captionStyleSchema.optional(),
+  overlays: z.array(jitterAssetSchema).optional(),
   captions: z.array(captionWordSchema),
 });
 

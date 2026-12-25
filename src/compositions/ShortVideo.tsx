@@ -2,6 +2,7 @@ import React from 'react';
 import { AbsoluteFill, Audio, Sequence, staticFile, useVideoConfig } from 'remotion';
 import { AnimatedCaptions } from '../components/AnimatedCaptions';
 import { HookBanner } from '../components/HookBanner';
+import { JitterAssetLayer } from '../components/JitterAssetLayer';
 import { ProgressBar } from '../components/ProgressBar';
 import { SafeZoneOverlay } from '../components/SafeZoneOverlay';
 import { SceneCard } from '../components/SceneCard';
@@ -17,6 +18,7 @@ export const ShortVideo: React.FC<ShortVideoProps> = ({
   showProgressBar,
   showSafeZone,
   scenes,
+  overlays,
   captions,
 }) => {
   const { fps } = useVideoConfig();
@@ -48,6 +50,14 @@ export const ShortVideo: React.FC<ShortVideoProps> = ({
           </Sequence>
         );
       })}
+
+      {overlays?.map((overlay, idx) => (
+        <JitterAssetLayer
+          key={`${overlay.file}-${idx}`}
+          asset={overlay}
+          defaultPlacement="foreground"
+        />
+      ))}
 
       {hook ? (
         <HookBanner

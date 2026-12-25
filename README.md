@@ -30,6 +30,46 @@ Is repo mein **GitHub Actions auto-render workflow** (`.github/workflows/render-
 - `.github/workflows/render-short.yml` — Cloud auto-render workflow for phone/web usage.
 - `public/` — Place audio files (`.mp3`/`.wav`), images, or clips here and reference them by filename.
 - `out/` — Rendered MP4 and preview PNG outputs.
+- `.agents/mcp_config.json` — Preconfigured Jitter remote MCP server (`https://mcp.jitter.video`).
+
+## Jitter MCP + Exports Workflow
+
+### 1. Jitter MCP connect karein (Antigravity App / CLI / IDE)
+
+Repo mein `.agents/mcp_config.json` pehle se ready hai (`https://mcp.jitter.video`).
+
+- **Antigravity App:** **Plugins → Installed → MCP Servers** mein `jitter` ke saamne **Authenticate** click karke apna Jitter account sign-in karein. *(Agar section na dikhe to **Settings → General → Interface Layout → Software Engineering** select karein.)*
+- **Antigravity CLI:** `agy mcp add --type http jitter https://mcp.jitter.video` → `/mcp` → `jitter` → **Authenticate**.
+
+> **Note:** Jitter MCP abhi beta mein hai — isse files banana, edit karna, inspect/screenshot lena aur export prepare karna milta hai. Credit-based native AI features (AI Superagents, Image→Video) abhi sirf Jitter web editor mein hain.
+
+### 2. Jitter exports ko video mein use karein
+
+Jitter se export kiye hue assets (`.mp4`, `.webm`, `.mov`, `.png`, `.jpg`, `.webp`, `.gif`, `.svg`, ya Lottie `.json`) ko `public/jitter/` mein upload karein:
+
+- **Full 9:16 Jitter video par captions:** `data/*.json` mein `"videoFile": "jitter/my-reel.mp4"` set karein (`CaptionedVideo` automatically use hoga).
+- **Scene ke background/foreground mein (`ShortVideo`):** kisi bhi scene mein `"media"` add karein.
+- **Logo / sticker / transition overlay (`ShortVideo` & `CaptionedVideo`):** top-level `"overlays"` array add karein:
+
+```json
+"overlays": [
+  {
+    "file": "jitter/logo-reveal.json",
+    "startSec": 0,
+    "durationSec": 2.5,
+    "width": 360,
+    "y": -620,
+    "loop": false
+  },
+  {
+    "file": "jitter/glow-transition.webm",
+    "startSec": 3,
+    "durationSec": 1.2,
+    "transparent": true,
+    "fit": "cover"
+  }
+]
+```
 
 ## Local / Desktop Commands
 
