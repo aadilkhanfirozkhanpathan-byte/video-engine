@@ -108,6 +108,8 @@ export const captionedVideoSchema = z.object({
   template: z.string().optional(),
   transition: transitionSchema.optional(),
   style: captionStyleSchema.optional(),
+  muteVideo: z.boolean().optional(),
+  videoVolume: z.number().min(0).max(2).optional(),
   audioTracks: z.array(audioTrackSchema).optional(),
   overlays: z.array(jitterAssetSchema).optional(),
   captions: z.array(captionWordSchema),

@@ -27,6 +27,7 @@ export const SceneCard: React.FC<SceneCardProps> = ({
   const bgStart = scene.backgroundStart ?? defaultBg;
   const bgEnd = scene.backgroundEnd ?? '#10182b';
   const hasBgMedia = scene.media !== undefined && scene.media.placement !== 'foreground';
+  const hasTextOverlay = Boolean(scene.title || scene.subtitle || scene.badge);
 
   const enter = spring({
     frame,
@@ -80,15 +81,17 @@ export const SceneCard: React.FC<SceneCardProps> = ({
       {hasBgMedia && scene.media ? (
         <>
           <JitterAssetLayer asset={scene.media} defaultPlacement="background" zIndex={1} />
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background: 'rgba(6, 9, 16, 0.42)',
-              zIndex: 2,
-              pointerEvents: 'none',
-            }}
-          />
+          {hasTextOverlay ? (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'rgba(6, 9, 16, 0.42)',
+                zIndex: 2,
+                pointerEvents: 'none',
+              }}
+            />
+          ) : null}
         </>
       ) : null}
 
@@ -142,99 +145,103 @@ export const SceneCard: React.FC<SceneCardProps> = ({
         <JitterAssetLayer asset={scene.media} defaultPlacement="foreground" zIndex={20} />
       ) : null}
 
-      <div style={{ position: 'relative', zIndex: 10 }}>
-        {/* Scene counter + badge */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 18,
-            marginBottom: 42,
-            opacity: titleOpacity,
-            transform: `translateY(${titleY * 0.5}px)`,
-          }}
-        >
-          <span
+      {hasTextOverlay ? (
+        <div style={{ position: 'relative', zIndex: 10 }}>
+          {/* Scene counter + badge */}
+          <div
             style={{
-              fontFamily: 'Inter, system-ui, sans-serif',
-              fontSize: 30,
-              fontWeight: 900,
-              color: '#090b10',
-              backgroundColor: accent,
-              padding: '10px 22px',
-              borderRadius: 16,
-              letterSpacing: '0.04em',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 18,
+              marginBottom: 42,
+              opacity: titleOpacity,
+              transform: `translateY(${titleY * 0.5}px)`,
             }}
           >
-            {String(sceneIndex + 1).padStart(2, '0')} / {String(totalScenes).padStart(2, '0')}
-          </span>
-          {scene.badge ? (
             <span
               style={{
                 fontFamily: 'Inter, system-ui, sans-serif',
                 fontSize: 30,
-                fontWeight: 700,
-                color: 'rgba(255,255,255,0.86)',
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
+                fontWeight: 900,
+                color: '#090b10',
+                backgroundColor: accent,
+                padding: '10px 22px',
+                borderRadius: 16,
+                letterSpacing: '0.04em',
               }}
             >
-              {scene.badge}
+              {String(sceneIndex + 1).padStart(2, '0')} / {String(totalScenes).padStart(2, '0')}
             </span>
+            {scene.badge ? (
+              <span
+                style={{
+                  fontFamily: 'Inter, system-ui, sans-serif',
+                  fontSize: 30,
+                  fontWeight: 700,
+                  color: 'rgba(255,255,255,0.86)',
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {scene.badge}
+              </span>
+            ) : null}
+          </div>
+
+          {/* Main headline */}
+          {scene.title ? (
+            <h1
+              style={{
+                margin: 0,
+                fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+                fontSize: 96,
+                fontWeight: 900,
+                lineHeight: 1.04,
+                letterSpacing: '-0.03em',
+                color: textColor,
+                textShadow: '0 12px 40px rgba(0,0,0,0.4)',
+                transform: `translateY(${titleY}px)`,
+                opacity: titleOpacity,
+              }}
+            >
+              {scene.title}
+            </h1>
+          ) : null}
+
+          {/* Accent divider bar */}
+          <div
+            style={{
+              width: interpolate(enter, [0, 1], [0, 160]),
+              height: 12,
+              borderRadius: 999,
+              backgroundColor: accent,
+              marginTop: 42,
+              marginBottom: 42,
+              boxShadow: `0 0 24px ${accent}`,
+              opacity: titleOpacity,
+            }}
+          />
+
+          {/* Subtitle */}
+          {scene.subtitle ? (
+            <p
+              style={{
+                margin: 0,
+                fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+                fontSize: 44,
+                fontWeight: 600,
+                lineHeight: 1.35,
+                color: 'rgba(255,255,255,0.82)',
+                maxWidth: 880,
+                transform: `translateY(${subY}px)`,
+                opacity: subOpacity,
+              }}
+            >
+              {scene.subtitle}
+            </p>
           ) : null}
         </div>
-
-        {/* Main headline */}
-        <h1
-          style={{
-            margin: 0,
-            fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
-            fontSize: 96,
-            fontWeight: 900,
-            lineHeight: 1.04,
-            letterSpacing: '-0.03em',
-            color: textColor,
-            textShadow: '0 12px 40px rgba(0,0,0,0.4)',
-            transform: `translateY(${titleY}px)`,
-            opacity: titleOpacity,
-          }}
-        >
-          {scene.title}
-        </h1>
-
-        {/* Accent divider bar */}
-        <div
-          style={{
-            width: interpolate(enter, [0, 1], [0, 160]),
-            height: 12,
-            borderRadius: 999,
-            backgroundColor: accent,
-            marginTop: 42,
-            marginBottom: 42,
-            boxShadow: `0 0 24px ${accent}`,
-            opacity: titleOpacity,
-          }}
-        />
-
-        {/* Subtitle */}
-        {scene.subtitle ? (
-          <p
-            style={{
-              margin: 0,
-              fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
-              fontSize: 44,
-              fontWeight: 600,
-              lineHeight: 1.35,
-              color: 'rgba(255,255,255,0.82)',
-              maxWidth: 880,
-              transform: `translateY(${subY}px)`,
-              opacity: subOpacity,
-            }}
-          >
-            {scene.subtitle}
-          </p>
-        ) : null}
-      </div>
+      ) : null}
     </div>
   );
 };

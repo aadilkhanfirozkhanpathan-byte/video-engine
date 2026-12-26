@@ -27,7 +27,11 @@ Is repo mein **GitHub Actions auto-render workflow** (`.github/workflows/render-
 - `src/types.ts` — Zod schema (`shortVideoSchema`) and TypeScript types.
 - `data/sample-short.json` — Editable JSON config to generate new Shorts without touching React code.
 - `scripts/render-short.mjs` — CLI wrapper for JSON-to-MP4 rendering.
+- `scripts/import-srt.mjs` — SRT/VTT to word-timed caption JSON importer.
+- `scripts/open-higgsfield.mjs` — Open Higgsfield API CLI (`generate`, `upload`, `status`, `cancel`, `delete`) with automatic download to `public/higgsfield/`.
 - `.github/workflows/render-short.yml` — Cloud auto-render workflow for phone/web usage.
+- `.github/workflows/higgsfield-generate.yml` — Cloud Open Higgsfield video/image generator workflow (`HF_API_KEY` secret).
+- `.env.example` — Template for `HF_API_KEY` local setup.
 - `public/` — Place audio files (`.mp3`/`.wav`), images, or clips here and reference them by filename.
 - `out/` — Rendered MP4 and preview PNG outputs.
 - `.agents/mcp_config.json` — Preconfigured **Jitter** (`https://mcp.jitter.video`) and **Envato** (`https://app.envato.com/api/public/v1/mcp`) remote MCP servers.
@@ -117,6 +121,45 @@ npm run import:srt -- path/to/kalakar.srt --stdout
 ```
 
 > **Tip:** VTT inline word timestamps (`<00:00:01.200>`) automatically preserve hote hain; normal SRT/VTT cues length-weighted word timing mein convert hote hain. Burned-in MP4 ya transparent WebM alpha caption exports ko `public/kalakar/` mein upload karke `"videoFile"` ya `"overlays"` mein use kar sakte hain.
+
+## Open Higgsfield API Workflow (`open.higgsfield.ai`)
+
+[open.higgsfield.ai](https://open.higgsfield.ai/explore) par API key banakar Seedance, MAGI-2, Kling, Happy Wan, Soul 2, etc. se direct 9:16 videos/images generate karke `public/higgsfield/` mein save kar sakte hain.
+
+### 1. API Key setup (Phone / GitHub Actions ya Local)
+
+- **GitHub Actions (Phone workflow):** Repo **Settings → Secrets and variables → Actions → New repository secret** mein name `HF_API_KEY` aur apni complete key (from [open.higgsfield.ai/api-keys](https://open.higgsfield.ai/api-keys)) paste karein.
+- **Local / Terminal:** `.env.example` ko `.env` mein copy karke `HF_API_KEY=...` set karein (`.env` already `.gitignore` mein hai).
+
+### 2. GitHub Actions se generate karein (Phone friendly)
+
+1. **Actions → Generate with Open Higgsfield → Run workflow** kholein.
+2. `model` (default `bytedance/seedance-2.0/text-to-video`), `prompt`, `aspect_ratio` (`9:16`), `duration`, `resolution`, aur `output_name` bharein.
+3. Optional: `create_captioned_json: true` aur `commit_to_repo: true` chalu karein taaki asset + `data/<output_name>.json` repo mein save ho jaye, ya Artifacts se seedha download karein.
+
+### 3. CLI commands (`scripts/open-higgsfield.mjs`)
+
+```bash
+# 9:16 video generate karke public/higgsfield/ + data/my-reel.json wire karein
+npm run higgsfield -- --prompt="Cinematic neon street rain at night" --duration=5 --out=public/higgsfield/neon-rain --data=data/my-reel.json
+
+# Image-to-video (local image automatically presigned upload hota hai)
+npm run higgsfield -- --model=sand/magi-2/image-to-video --image=public/ref.jpg --prompt="Slow push-in camera" --aspect=9:16 --duration=5 --out=public/higgsfield/magi-clip
+
+# Kisi bhi Open Higgsfield model ke custom JSON params ke saath
+npm run higgsfield -- --model=kling-video/v2.6/pro/text-to-video --prompt="Sunset drone shot" --aspect=9:16 --set=sound=on --set=cfg_scale=0.5
+
+# Payload preview bina balance spend kiye
+npm run higgsfield -- --prompt="Test prompt" --dry-run
+
+# Status / Cancel / Delete / Presigned upload helpers
+npm run higgsfield -- upload public/ref.jpg
+npm run higgsfield -- status <request_id> --wait --out=public/higgsfield/clip
+npm run higgsfield -- cancel <request_id>
+npm run higgsfield -- delete <request_id>
+```
+
+> **Tip:** `CaptionedVideo` JSON mein `"muteVideo": true` ya `"videoVolume": 0.4` use karke Higgsfield clip ka native audio mute/balance kar sakte hain (agar aap Mixkit `audioTracks` ya alag voiceover use kar rahe hain). `ShortVideo` ke kisi bhi scene mein `"title": ""` aur `"media": { "file": "higgsfield/clip.mp4", "placement": "background", "loop": true }` set karne par full-bleed AI clip bina text card overlay ke play hota hai.
 
 ## Local / Desktop Commands
 

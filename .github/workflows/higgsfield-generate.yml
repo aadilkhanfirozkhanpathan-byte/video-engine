@@ -1,0 +1,207 @@
+name: Generate with Open Higgsfield
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Open Higgsfield model ID (e.g. bytedance/seedance-2.0/text-to-video, sand/magi-2/text-to-video, higgsfield-ai/soul/v2/standard)"
+        required: true
+        default: "bytedance/seedance-2.0/text-to-video"
+        type: string
+      prompt:
+        description: "Generation prompt"
+        required: true
+        type: string
+      aspect_ratio:
+        description: "Output aspect ratio (use omit for models that do not accept aspect_ratio)"
+        required: true
+        default: "9:16"
+        type: choice
+        options:
+          - "9:16"
+          - "16:9"
+          - "1:1"
+          - "3:4"
+          - "4:3"
+          - "21:9"
+          - "omit"
+      duration:
+        description: "Video duration in seconds (clear/empty for image models or model default)"
+        required: false
+        default: "5"
+        type: string
+      resolution:
+        description: "Output resolution (e.g. 720p, 1080p, 4k; leave empty for default)"
+        required: false
+        default: "720p"
+        type: string
+      generate_audio:
+        description: "Native audio option (auto = model default, true/false = explicit generate_audio)"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - "auto"
+          - "true"
+          - "false"
+      image_ref:
+        description: "Optional image file path in repo (e.g. public/ref.jpg) or public HTTPS URL"
+        required: false
+        default: ""
+        type: string
+      video_ref:
+        description: "Optional video file path in repo (e.g. public/clip.mp4) or public HTTPS URL"
+        required: false
+        default: ""
+        type: string
+      extra_json:
+        description: "Optional JSON object of extra model parameters (e.g. {\"cfg_scale\": 0.5})"
+        required: false
+        default: ""
+        type: string
+      output_name:
+        description: "Output filename stem saved under public/higgsfield/ (without extension)"
+        required: true
+        default: "higgsfield-clip"
+        type: string
+      create_captioned_json:
+        description: "Also create/update data/<output_name>.json wired to CaptionedVideo"
+        required: false
+        default: false
+        type: boolean
+      caption_template:
+        description: "Caption template used when create_captioned_json is true"
+        required: false
+        default: "kalakar"
+        type: string
+      commit_to_repo:
+        description: "Commit generated asset (and JSON) back to this branch"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate Open Higgsfield API key secret
+        env:
+          HF_API_KEY: ${{ secrets.HF_API_KEY }}
+        run: |
+          if [ -z "${HF_API_KEY}" ]; then
+            echo "Missing GitHub Actions secret HF_API_KEY." >&2
+            echo "Create an API key at https://open.higgsfield.ai/api-keys and add it under Settings -> Secrets and variables -> Actions -> HF_API_KEY." >&2
+            exit 1
+          fi
+
+      - name: Run Open Higgsfield generation
+        id: gen
+        env:
+          HF_API_KEY: ${{ secrets.HF_API_KEY }}
+          INPUT_MODEL: ${{ inputs.model }}
+          INPUT_PROMPT: ${{ inputs.prompt }}
+          INPUT_ASPECT: ${{ inputs.aspect_ratio }}
+          INPUT_DURATION: ${{ inputs.duration }}
+          INPUT_RESOLUTION: ${{ inputs.resolution }}
+          INPUT_AUDIO: ${{ inputs.generate_audio }}
+          INPUT_IMAGE: ${{ inputs.image_ref }}
+          INPUT_VIDEO: ${{ inputs.video_ref }}
+          INPUT_EXTRA_JSON: ${{ inputs.extra_json }}
+          INPUT_OUTPUT_NAME: ${{ inputs.output_name }}
+          INPUT_CREATE_JSON: ${{ inputs.create_captioned_json }}
+          INPUT_TEMPLATE: ${{ inputs.caption_template }}
+        run: |
+          SAFE_NAME=$(printf '%s' "$INPUT_OUTPUT_NAME" | tr -cd 'A-Za-z0-9._-')
+          if [ -z "$SAFE_NAME" ]; then
+            SAFE_NAME="higgsfield-clip"
+          fi
+          OUT_PREFIX="public/higgsfield/${SAFE_NAME}"
+          ARGS=(
+            "generate"
+            "--model=${INPUT_MODEL}"
+            "--prompt=${INPUT_PROMPT}"
+            "--aspect=${INPUT_ASPECT}"
+            "--out=${OUT_PREFIX}"
+          )
+          if [ -n "$INPUT_DURATION" ]; then
+            ARGS+=("--duration=${INPUT_DURATION}")
+          fi
+          if [ -n "$INPUT_RESOLUTION" ]; then
+            ARGS+=("--resolution=${INPUT_RESOLUTION}")
+          fi
+          if [ "$INPUT_AUDIO" = "true" ]; then
+            ARGS+=("--audio")
+          elif [ "$INPUT_AUDIO" = "false" ]; then
+            ARGS+=("--no-audio")
+          fi
+          if [ -n "$INPUT_IMAGE" ]; then
+            ARGS+=("--image=${INPUT_IMAGE}")
+          fi
+          if [ -n "$INPUT_VIDEO" ]; then
+            ARGS+=("--video=${INPUT_VIDEO}")
+          fi
+          if [ -n "$INPUT_EXTRA_JSON" ]; then
+            EXTRA_FILE=$(mktemp)
+            printf '%s' "$INPUT_EXTRA_JSON" > "$EXTRA_FILE"
+            ARGS+=("--input=${EXTRA_FILE}")
+          fi
+          if [ "$INPUT_CREATE_JSON" = "true" ]; then
+            ARGS+=("--data=data/${SAFE_NAME}.json" "--template=${INPUT_TEMPLATE}")
+          fi
+
+          node scripts/open-higgsfield.mjs "${ARGS[@]}"
+          echo "safe_name=${SAFE_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Commit generated asset to repository (optional)
+        if: ${{ inputs.commit_to_repo }}
+        env:
+          SAFE_NAME: ${{ steps.gen.outputs.safe_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/higgsfield/
+          if [ -f "data/${SAFE_NAME}.json" ]; then
+            git add "data/${SAFE_NAME}.json"
+          fi
+          if ! git diff --cached --quiet; then
+            git commit -m "Add Open Higgsfield asset: ${SAFE_NAME}"
+            git push
+          fi
+
+      - name: Write job summary
+        env:
+          INPUT_MODEL: ${{ inputs.model }}
+          SAFE_NAME: ${{ steps.gen.outputs.safe_name }}
+          INPUT_CREATE_JSON: ${{ inputs.create_captioned_json }}
+        run: |
+          {
+            echo "### Open Higgsfield Asset Generated"
+            echo "- **Model:** \`${INPUT_MODEL}\`"
+            echo "- **Output directory:** \`public/higgsfield/${SAFE_NAME}.*\`"
+            if [ "$INPUT_CREATE_JSON" = "true" ]; then
+              echo "- **Wired JSON:** \`data/${SAFE_NAME}.json\`"
+            fi
+            echo "Download files from **Artifacts** below (or use **Render Short Video** if committed)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload generated output artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: higgsfield-${{ steps.gen.outputs.safe_name }}
+          path: |
+            public/higgsfield/${{ steps.gen.outputs.safe_name }}*
+            data/${{ steps.gen.outputs.safe_name }}.json
+          if-no-files-found: warn
+          retention-days: 30

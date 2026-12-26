@@ -37,6 +37,8 @@ export const CaptionedVideo: React.FC<CaptionedVideoProps> = ({
   template,
   transition,
   style,
+  muteVideo,
+  videoVolume,
   audioTracks,
   overlays,
   captions,
@@ -107,6 +109,8 @@ export const CaptionedVideo: React.FC<CaptionedVideoProps> = ({
     <AbsoluteFill style={{ backgroundColor: '#000000' }}>
       <OffthreadVideo
         src={staticFile(videoFile)}
+        muted={muteVideo}
+        volume={videoVolume}
         style={{
           width: '100%',
           height: '100%',
