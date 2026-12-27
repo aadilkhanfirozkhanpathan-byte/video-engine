@@ -29,12 +29,14 @@ Is repo mein **GitHub Actions auto-render workflow** (`.github/workflows/render-
 - `scripts/render-short.mjs` — CLI wrapper for JSON-to-MP4 rendering.
 - `scripts/import-srt.mjs` — SRT/VTT to word-timed caption JSON importer.
 - `scripts/open-higgsfield.mjs` — Open Higgsfield API CLI (`generate`, `upload`, `status`, `cancel`, `delete`) with automatic download to `public/higgsfield/`.
+- `scripts/autoae.mjs` — AutoAE Skill CLI wrapper (`doctor`, `wire` into `public/autoae/` + `data/*.json`, and `@autoae/cli@0.2.1` passthrough on Node 24+).
 - `.github/workflows/render-short.yml` — Cloud auto-render workflow for phone/web usage.
 - `.github/workflows/higgsfield-generate.yml` — Cloud Open Higgsfield video/image generator workflow (`HF_API_KEY` secret).
 - `.env.example` — Template for `HF_API_KEY` local setup.
-- `public/` — Place audio files (`.mp3`/`.wav`), images, or clips here and reference them by filename.
+- `public/` — Place audio files (`.mp3`/`.wav`), images, or clips here (including `public/autoae/`, `public/jitter/`, `public/mixkit/`, `public/higgsfield/`) and reference them by filename.
 - `out/` — Rendered MP4 and preview PNG outputs.
 - `.agents/mcp_config.json` — Preconfigured **Jitter** (`https://mcp.jitter.video`) and **Envato** (`https://app.envato.com/api/public/v1/mcp`) remote MCP servers.
+- `.agents/skills/autoae/SKILL.md` — Preconfigured **AutoAE** Agent Skill (`https://autoae.online/skill`).
 
 ## Jitter MCP + Exports Workflow
 
@@ -160,6 +162,47 @@ npm run higgsfield -- delete <request_id>
 ```
 
 > **Tip:** `CaptionedVideo` JSON mein `"muteVideo": true` ya `"videoVolume": 0.4` use karke Higgsfield clip ka native audio mute/balance kar sakte hain (agar aap Mixkit `audioTracks` ya alag voiceover use kar rahe hain). `ShortVideo` ke kisi bhi scene mein `"title": ""` aur `"media": { "file": "higgsfield/clip.mp4", "placement": "background", "loop": true }` set karne par full-bleed AI clip bina text card overlay ke play hota hai.
+
+## AutoAE Skill + Motion Clips Workflow (`autoae.online`)
+
+Repo mein **AutoAE Agent Skill** (`.agents/skills/autoae/SKILL.md`, source: [autoae.online/skill](https://autoae.online/skill)) preconfigured hai, saath mein `scripts/autoae.mjs` helper aur `public/autoae/` folder bhi ready hai.
+
+> **Important Note (MCP vs Skill + Runtime):** AutoAE ka MCP server nahi hai — yeh **Agent Skill + `@autoae/cli@0.2.1`** use karta hai. `@autoae/cli` ko **Node.js 24+** aur local browser OAuth callback (`http://127.0.0.1:<port>/autoae/callback`) chahiye hota hai, isliye CLI login/render **local desktop/laptop** par chalta hai (headless remote VM ya phone browser mein nahi).
+
+### 1. Phone / Web Workflow (No Node 24 required)
+
+1. [autoae.online/agent](https://autoae.online/agent) ya [autoae.online/hooks](https://autoae.online/hooks) par apna 9:16 hook / intro / product showcase MP4 export karein.
+2. Exported `.mp4` ko GitHub mein `public/autoae/` folder mein upload karein (ya local CLI se `public/autoae/clip.mp4` mein save karein).
+3. `data/*.json` mein `"videoFile": "autoae/my-hook.mp4"` (ya scene `media` / `overlays`) add karke commit karein — **Render Short Video** workflow automatically captions + Mixkit audio ke saath final MP4 render kar dega!
+
+### 2. Local / Desktop Agent CLI Workflow (Node.js 24+)
+
+```bash
+# Check Node 24+, ffmpeg/ffprobe, and AutoAE auth readiness
+npm run autoae -- doctor
+
+# Node 24 active karke AutoAE browser OAuth login karein (desktop/local browser required)
+nvm install 24 && nvm use 24
+npm run autoae -- auth login
+
+# Templates search, inspect, render, aur download directly to public/autoae/
+npm run autoae -- templates search --query "product launch" --orientation portrait --limit 10
+npm run autoae -- templates get <template-id>
+npm run autoae -- jobs download <job-id> --output public/autoae/launch-hook.mp4
+```
+
+### 3. AutoAE clip ko `data/*.json` mein wire karein (`npm run autoae -- wire`)
+
+```bash
+# Naya CaptionedVideo JSON banayein (kalakar captions + optional Mixkit audioTracks ke liye)
+npm run autoae -- wire public/autoae/launch-hook.mp4 --data=data/launch-hook.json --template=kalakar
+
+# Kisi external clip ko public/autoae/ mein copy karke ShortVideo ke specific scene mein lagayein
+npm run autoae -- wire ~/Downloads/intro.mp4 --data=data/sample-short.json --scene=hook
+
+# Overlay clip (e.g. CTA / transition) kisi bhi existing video JSON par lagayein
+npm run autoae -- wire public/autoae/cta.mp4 --data=data/aadyyy.json --overlay --start=5 --duration=3
+```
 
 ## Local / Desktop Commands
 
