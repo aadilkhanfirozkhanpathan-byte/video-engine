@@ -29,11 +29,13 @@ Is repo mein **GitHub Actions auto-render workflow** (`.github/workflows/render-
 - `scripts/render-short.mjs` — CLI wrapper for JSON-to-MP4 rendering.
 - `scripts/import-srt.mjs` — SRT/VTT to word-timed caption JSON importer.
 - `scripts/open-higgsfield.mjs` — Open Higgsfield API CLI (`generate`, `upload`, `status`, `cancel`, `delete`) with automatic download to `public/higgsfield/`.
+- `scripts/gemini-omni.mjs` — Official Google Gemini Omni 1.2 Flash CLI (`generate`, `upload`, `status`, `cancel`) via the Interactions API with download to `public/omni/`.
 - `scripts/autoae.mjs` — AutoAE Skill CLI wrapper (`doctor`, `wire` into `public/autoae/` + `data/*.json`, and `@autoae/cli@0.2.1` passthrough on Node 24+).
 - `.github/workflows/render-short.yml` — Cloud auto-render workflow for phone/web usage.
 - `.github/workflows/higgsfield-generate.yml` — Cloud Open Higgsfield video/image generator workflow (`HF_API_KEY` secret).
-- `.env.example` — Template for `HF_API_KEY` local setup.
-- `public/` — Place audio files (`.mp3`/`.wav`), images, or clips here (including `public/autoae/`, `public/jitter/`, `public/mixkit/`, `public/higgsfield/`) and reference them by filename.
+- `.github/workflows/gemini-omni-generate.yml` — Cloud Gemini Omni 1.2 Flash video generator/editor workflow (`GEMINI_API_KEY` secret).
+- `.env.example` — Template for `HF_API_KEY` and `GEMINI_API_KEY` local setup.
+- `public/` — Place audio files (`.mp3`/`.wav`), images, or clips here (including `public/omni/`, `public/autoae/`, `public/jitter/`, `public/mixkit/`, `public/higgsfield/`) and reference them by filename.
 - `out/` — Rendered MP4 and preview PNG outputs.
 - `.agents/mcp_config.json` — Preconfigured **Jitter** (`https://mcp.jitter.video`) and **Envato** (`https://app.envato.com/api/public/v1/mcp`) remote MCP servers.
 - `.agents/skills/autoae/SKILL.md` — Preconfigured **AutoAE** Agent Skill (`https://autoae.online/skill`).
@@ -162,6 +164,49 @@ npm run higgsfield -- delete <request_id>
 ```
 
 > **Tip:** `CaptionedVideo` JSON mein `"muteVideo": true` ya `"videoVolume": 0.4` use karke Higgsfield clip ka native audio mute/balance kar sakte hain (agar aap Mixkit `audioTracks` ya alag voiceover use kar rahe hain). `ShortVideo` ke kisi bhi scene mein `"title": ""` aur `"media": { "file": "higgsfield/clip.mp4", "placement": "background", "loop": true }` set karne par full-bleed AI clip bina text card overlay ke play hota hai.
+
+## Gemini Omni 1.2 Flash Workflow (Official Google AI Video API)
+
+Google AI Studio (`gemini-omni-1.2-flash`) ke official **Interactions API** se seedha `9:16` videos generate, animate (`--first-frame` / `--last-frame`), extend (`3s-10s` per turn, up to `30s`), aur multi-turn edit (`--previous-interaction-id`) karke `public/omni/` mein save kar sakte hain — bina kisi local browser extension ya CAPTCHA ke. *(Note: `gemini-omni-1.2-flash` ke liye Google AI Studio Paid Tier API key lagti hai.)*
+
+### 1. API Key setup (Phone / GitHub Actions ya Local)
+
+- **GitHub Actions (Phone workflow):** [aistudio.google.com/apikey](https://aistudio.google.com/apikey) par paid-tier Gemini API key banayein, phir Repo **Settings → Secrets and variables → Actions → New repository secret** mein name `GEMINI_API_KEY` paste karein.
+- **Local / Terminal:** `.env.example` ko `.env` mein copy karke `GEMINI_API_KEY=...` set karein.
+
+### 2. GitHub Actions se generate karein (Phone friendly)
+
+1. **Actions → Generate with Gemini Omni 1.2 Flash → Run workflow** kholein.
+2. `prompt`, `aspect_ratio` (`9:16`), `duration` (`3`-`15`), aur `resolution` (`720p`, `360p`, `1080p`, `4k`) select karein.
+3. Optional inputs: `first_frame` / `last_frame`, `image_ref` (comma-separated, max 6), `video_ref` (`edit` / `extend` / `reference_to_video`), `strip_audio` (naya AI audio generate karne ke liye), ya `previous_interaction_id` (pehle wale run ke Job Summary se copy karke follow-up edit ke liye).
+4. Optional: `create_captioned_json: true` aur `commit_to_repo: true` chalu karein taaki clip + `data/<output_name>.json` auto-commit hokar **Render Short Video** trigger kar de, ya Artifacts se seedha MP4 download karein.
+
+### 3. CLI commands (`scripts/gemini-omni.mjs`)
+
+```bash
+# 9:16 video generate karke public/omni/ + data/my-reel.json wire karein
+npm run omni -- "Cinematic neon street rain at night, slow push-in" --duration=10 --out=public/omni/neon-rain --data=data/my-reel.json
+
+# First-frame & Last-frame smooth keyframe transition (3s-10s max)
+npm run omni -- "Smooth golden-hour transition" --first-frame=public/start.jpg --last-frame=public/end.jpg --duration=8 --out=public/omni/morph
+
+# Multi-turn edit bina re-upload kiye (previous Interaction ID use karke)
+npm run omni -- "Change jacket to crimson silk, keep camera motion same" --previous-interaction-id=v1_... --out=public/omni/edited
+
+# Existing clip restyle with fresh AI audio (--strip-audio requires ffmpeg)
+npm run omni -- "Transform to watercolor animation" --video=public/clip.mp4 --strip-audio --out=public/omni/watercolor
+
+# Video extension (+3s to 10s per turn, up to 30s total)
+npm run omni -- "Continue the camera glide out toward the sea" --extend=public/omni/neon-rain.mp4 --duration=8 --out=public/omni/neon-extended
+
+# Offline payload preview bina credit kharch kiye
+npm run omni -- "Test prompt" --dry-run
+
+# Upload / Status / Cancel helpers
+npm run omni -- upload public/ref.jpg
+npm run omni -- status v1_... --wait --out=public/omni/resumed.mp4
+npm run omni -- cancel v1_...
+```
 
 ## AutoAE Skill + Motion Clips Workflow (`autoae.online`)
 
