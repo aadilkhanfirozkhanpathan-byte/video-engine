@@ -1,0 +1,259 @@
+name: Generate with Gemini Omni 1.2 Flash
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: "Video prompt (or edit/extension instruction)"
+        required: true
+        type: string
+      aspect_ratio:
+        description: "Output aspect ratio"
+        required: true
+        default: "9:16"
+        type: choice
+        options:
+          - "9:16"
+          - "16:9"
+      duration:
+        description: "Video duration in whole seconds (3-15s; max 10s for 2-frame transition or extend)"
+        required: true
+        default: "10"
+        type: string
+      resolution:
+        description: "Output resolution"
+        required: true
+        default: "720p"
+        type: choice
+        options:
+          - "720p"
+          - "360p"
+          - "1080p"
+          - "4k"
+      first_frame:
+        description: "Optional starting frame image path in repo (e.g. public/start.png) or Gemini File URI"
+        required: false
+        default: ""
+        type: string
+      last_frame:
+        description: "Optional final transition frame image path (requires first_frame; max 10s)"
+        required: false
+        default: ""
+        type: string
+      image_ref:
+        description: "Optional comma-separated reference image paths in repo (up to 6)"
+        required: false
+        default: ""
+        type: string
+      video_ref:
+        description: "Optional source/reference video path in repo (e.g. public/clip.mp4)"
+        required: false
+        default: ""
+        type: string
+      video_mode:
+        description: "How to use video_ref when provided"
+        required: true
+        default: "edit"
+        type: choice
+        options:
+          - "edit"
+          - "extend"
+          - "reference_to_video"
+      strip_audio:
+        description: "Strip original audio from video_ref so Omni generates brand-new audio"
+        required: false
+        default: false
+        type: boolean
+      previous_interaction_id:
+        description: "Optional Interaction ID from an earlier run for multi-turn editing/extension"
+        required: false
+        default: ""
+        type: string
+      output_name:
+        description: "Output filename stem saved under public/omni/ (without extension)"
+        required: true
+        default: "omni-clip"
+        type: string
+      create_captioned_json:
+        description: "Also create/update data/<output_name>.json wired to CaptionedVideo"
+        required: false
+        default: false
+        type: boolean
+      caption_template:
+        description: "Caption template used when create_captioned_json is true"
+        required: false
+        default: "kalakar"
+        type: string
+      mute_video:
+        description: "Mute native Omni audio in CaptionedVideo JSON (when adding Mixkit music/voiceover)"
+        required: false
+        default: false
+        type: boolean
+      commit_to_repo:
+        description: "Commit generated video (and JSON) back to this branch"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install FFmpeg (when strip_audio is enabled)
+        if: ${{ inputs.strip_audio }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Validate Gemini API key secret
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "${GEMINI_API_KEY}" ]; then
+            echo "Missing GitHub Actions secret GEMINI_API_KEY." >&2
+            echo "Create a paid-tier API key at https://aistudio.google.com/apikey and add it under Settings -> Secrets and variables -> Actions -> GEMINI_API_KEY." >&2
+            exit 1
+          fi
+
+      - name: Run Gemini Omni 1.2 Flash generation
+        id: gen
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          INPUT_PROMPT: ${{ inputs.prompt }}
+          INPUT_ASPECT: ${{ inputs.aspect_ratio }}
+          INPUT_DURATION: ${{ inputs.duration }}
+          INPUT_RESOLUTION: ${{ inputs.resolution }}
+          INPUT_FIRST_FRAME: ${{ inputs.first_frame }}
+          INPUT_LAST_FRAME: ${{ inputs.last_frame }}
+          INPUT_IMAGE_REF: ${{ inputs.image_ref }}
+          INPUT_VIDEO_REF: ${{ inputs.video_ref }}
+          INPUT_VIDEO_MODE: ${{ inputs.video_mode }}
+          INPUT_STRIP_AUDIO: ${{ inputs.strip_audio }}
+          INPUT_PREV_ID: ${{ inputs.previous_interaction_id }}
+          INPUT_OUTPUT_NAME: ${{ inputs.output_name }}
+          INPUT_CREATE_JSON: ${{ inputs.create_captioned_json }}
+          INPUT_TEMPLATE: ${{ inputs.caption_template }}
+          INPUT_MUTE_VIDEO: ${{ inputs.mute_video }}
+        run: |
+          SAFE_NAME=$(printf '%s' "$INPUT_OUTPUT_NAME" | tr -cd 'A-Za-z0-9._-')
+          if [ -z "$SAFE_NAME" ]; then
+            SAFE_NAME="omni-clip"
+          fi
+
+          OUT_PATH="public/omni/${SAFE_NAME}.mp4"
+          ARGS=(
+            "generate"
+            "--prompt=${INPUT_PROMPT}"
+            "--aspect=${INPUT_ASPECT}"
+            "--resolution=${INPUT_RESOLUTION}"
+            "--out=${OUT_PATH}"
+            "--timeout=900"
+          )
+
+          if [ -n "$INPUT_DURATION" ]; then
+            ARGS+=("--duration=${INPUT_DURATION}")
+          fi
+          if [ -n "$INPUT_FIRST_FRAME" ]; then
+            ARGS+=("--first-frame=${INPUT_FIRST_FRAME}")
+          fi
+          if [ -n "$INPUT_LAST_FRAME" ]; then
+            ARGS+=("--last-frame=${INPUT_LAST_FRAME}")
+          fi
+          if [ -n "$INPUT_IMAGE_REF" ]; then
+            IFS=',' read -ra IMG_LIST <<< "$INPUT_IMAGE_REF"
+            for IMG in "${IMG_LIST[@]}"; do
+              TRIMMED=$(printf '%s' "$IMG" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+              if [ -n "$TRIMMED" ]; then
+                ARGS+=("--image=${TRIMMED}")
+              fi
+            done
+          fi
+          if [ -n "$INPUT_VIDEO_REF" ]; then
+            if [ "$INPUT_VIDEO_MODE" = "extend" ]; then
+              ARGS+=("--extend=${INPUT_VIDEO_REF}")
+            elif [ "$INPUT_VIDEO_MODE" = "reference_to_video" ]; then
+              ARGS+=("--video-reference=${INPUT_VIDEO_REF}")
+            else
+              ARGS+=("--video=${INPUT_VIDEO_REF}")
+            fi
+          fi
+          if [ "$INPUT_STRIP_AUDIO" = "true" ]; then
+            ARGS+=("--strip-audio")
+          fi
+          if [ -n "$INPUT_PREV_ID" ]; then
+            ARGS+=("--previous-interaction-id=${INPUT_PREV_ID}")
+          fi
+          if [ "$INPUT_CREATE_JSON" = "true" ]; then
+            ARGS+=("--data=data/${SAFE_NAME}.json" "--template=${INPUT_TEMPLATE}")
+            if [ "$INPUT_MUTE_VIDEO" = "true" ]; then
+              ARGS+=("--mute-video")
+            fi
+          fi
+
+          LOG_FILE=$(mktemp)
+          node scripts/gemini-omni.mjs "${ARGS[@]}" | tee "$LOG_FILE"
+
+          INTERACTION_ID=$(grep -E '^[[:space:]]*interaction_id[[:space:]]*:' "$LOG_FILE" | head -n 1 | sed -E 's/^[^:]+:[[:space:]]*//' || true)
+          rm -f "$LOG_FILE"
+
+          echo "safe_name=${SAFE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "interaction_id=${INTERACTION_ID}" >> "$GITHUB_OUTPUT"
+
+      - name: Commit generated asset to repository (optional)
+        if: ${{ inputs.commit_to_repo }}
+        env:
+          SAFE_NAME: ${{ steps.gen.outputs.safe_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/omni/
+          if [ -f "data/${SAFE_NAME}.json" ]; then
+            git add "data/${SAFE_NAME}.json"
+          fi
+          if ! git diff --cached --quiet; then
+            git commit -m "Add Gemini Omni clip: ${SAFE_NAME}"
+            git push
+          fi
+
+      - name: Write job summary
+        env:
+          SAFE_NAME: ${{ steps.gen.outputs.safe_name }}
+          INTERACTION_ID: ${{ steps.gen.outputs.interaction_id }}
+          INPUT_ASPECT: ${{ inputs.aspect_ratio }}
+          INPUT_DURATION: ${{ inputs.duration }}
+          INPUT_RESOLUTION: ${{ inputs.resolution }}
+          INPUT_CREATE_JSON: ${{ inputs.create_captioned_json }}
+        run: |
+          {
+            echo "### Gemini Omni 1.2 Flash Video Generated"
+            echo "- **Output:** \`public/omni/${SAFE_NAME}.mp4\` (${INPUT_ASPECT}, ${INPUT_DURATION}s, ${INPUT_RESOLUTION})"
+            if [ -n "$INTERACTION_ID" ]; then
+              echo "- **Interaction ID (for multi-turn edit/extend):** \`${INTERACTION_ID}\`"
+            fi
+            if [ "$INPUT_CREATE_JSON" = "true" ]; then
+              echo "- **Wired JSON:** \`data/${SAFE_NAME}.json\`"
+            fi
+            echo "Download files from **Artifacts** below (or let **Render Short Video** render if committed)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload generated output artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: omni-${{ steps.gen.outputs.safe_name }}
+          path: |
+            public/omni/${{ steps.gen.outputs.safe_name }}*
+            data/${{ steps.gen.outputs.safe_name }}.json
+          if-no-files-found: warn
+          retention-days: 30
